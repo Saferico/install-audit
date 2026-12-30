@@ -1,0 +1,46 @@
+{
+  "name": "install-audit",
+  "version": "0.1.0",
+  "description": "See every script that runs during npm install, and know which ones break if you set ignore-scripts=true. Offline, reads node_modules and the lockfile.",
+  "homepage": "https://github.com/Saferico/install-audit#readme",
+  "bugs": {
+    "url": "https://github.com/Saferico/install-audit/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Saferico/install-audit.git"
+  },
+  "license": "MIT",
+  "author": "Talkixa",
+  "bin": {
+    "install-audit": "bin/install-audit.js"
+  },
+  "main": "src/index.js",
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "npm",
+    "install-scripts",
+    "lifecycle-scripts",
+    "ignore-scripts",
+    "postinstall",
+    "preinstall",
+    "supply-chain",
+    "supply-chain-security",
+    "dependency-security",
+    "security",
+    "audit",
+    "cli",
+    "nodejs"
+  ]
+}

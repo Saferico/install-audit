@@ -1,0 +1,51 @@
+$ node bin/install-audit.js demo
+install-audit 0.1.0
+project    /workspace/install-audit/demo
+lockfile   none, so this is a node_modules scan only
+scanned    73 packages, 19 with lifecycle scripts, 1 that runs at install
+
+if you set ignore-scripts=true
+  nothing breaks.
+  1 is safe to block
+  18 more have only a prepare script, which does not run from the registry
+
+! 1 package with scripts worth reading even if you keep scripts on: esbuild@0.28.2
+
+SAFE TO BLOCK (1)
+  these run code at install, but nothing in the package needs the result
+
+! esbuild@0.28.2  [network, files, environment variables, other programs]
+    postinstall
+    node install.js
+    Fetches something over the network and writes it to disk. Spawns other programs.
+    safe to block: the binary it produces is already in the tree (@esbuild/linux-x64/bin/esbuild), so the script only rebuilds or verifies it
+      node_modules/esbuild/install.js:188  npm install
+      node_modules/esbuild/install.js:245  https://registry.npmjs.org/${pkg}/-/${pkg.replace(
+      node_modules/esbuild/install.js:93  require("https")
+      node_modules/esbuild/install.js:184  mkdirSync
+      node_modules/esbuild/install.js:186  writeFileSync
+      node_modules/esbuild/install.js:193  renameSync
+
+DOES NOT RUN (18)
+  prepare scripts on packages installed from the registry: npm skips them
+
+  undici@7.30.5  prepare  husky && node ./scripts/platform-shell.js
+  acorn@8.19.2  prepare  cd ..; npm run build:main
+  acorn-walk@8.3.5  prepare  cd ..; npm run build:walk
+  axios@1.22.0  prepare  husky
+  cheerio@1.2.0  prepare  husky
+  cheerio-select@2.1.0  prepare  npm run build
+  css-select@5.2.2  prepare  npm run build
+  css-what@6.2.2  prepare  npm run build
+  dom-serializer@2.0.0  prepare  npm run build
+  domelementtype@2.3.0  prepare  npm run build
+  domhandler@5.0.3  prepare  npm run build
+  domutils@3.2.2  prepare  npm run build
+  entities@4.5.0  prepare  npm run build
+  htmlparser2@10.1.0  prepare  npm run build
+  nth-check@2.1.1  prepare  npm run build
+  ts-node@10.9.2  prepare  npm run clean && npm run build-nopack
+  turndown@7.2.5  prepare  npm run build
+  whatwg-encoding@3.1.1  prepare  node scripts/update.js
+
+static analysis: nothing here was executed, and no network calls were made. A "may break" verdict means the script could not be resolved either way.

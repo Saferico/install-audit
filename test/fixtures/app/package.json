@@ -1,0 +1,24 @@
+{
+  "name": "fixture-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "patch-package",
+    "prepare": "echo root prepare"
+  },
+  "dependencies": {
+    "binary-downloader": "3.0.0",
+    "cosmetic": "5.0.0",
+    "esbuildish": "4.0.0",
+    "fs-toucher": "7.0.0",
+    "generated-entry": "9.0.0",
+    "git-dep": "1.0.0",
+    "loader-pkg": "6.6.6",
+    "native-addon": "1.0.0",
+    "prebuilt-addon": "2.0.0"
+  },
+  "devDependencies": {
+    "huskyish": "4.0.0",
+    "patch-package": "8.0.0"
+  }
+}

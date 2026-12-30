@@ -90,7 +90,7 @@ install-audit: 1 policy problem(s) at or above low: esbuild (allowed-but-safe)
 # a dependency update adds one package that runs code at install
 $ node bin/install-audit.js test/fixtures/app --save-baseline .baseline.json
 install-audit: baseline written to /workspace/install-audit/.baseline.json
-$ node bin/install-audit.js ../after-update --baseline .baseline.json --fail-on-new high; echo "exit $?"
+$ node bin/install-audit.js /tmp/after-update --baseline .baseline.json --fail-on-new high; echo "exit $?"
 SINCE THE BASELINE
   1 new, 0 changed, 0 gone, 0 new lockfile issue(s)
 

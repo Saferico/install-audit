@@ -86,7 +86,8 @@ that package directly" is not a defense.
 
 ## Real output
 
-`demo/` is a real tree of published packages. The top of a run:
+`demo/` is a real tree of published packages (`cd demo && npm install --ignore-scripts`
+to recreate it). The top of a run:
 
 ```console
 $ node bin/install-audit.js demo

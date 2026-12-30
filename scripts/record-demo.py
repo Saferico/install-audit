@@ -27,9 +27,15 @@ import termios
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-COMMAND = 'node bin/install-audit.js demo'
-COLS, ROWS = 110, 58
-POINTSIZE = 11.5
+# Two commands, both short enough to be read in one screen: the report on a
+# package that hides its payload behind a require chain, then the allowlist
+# this tool writes for the same project.
+COMMANDS = [
+    'node bin/install-audit.js test/fixtures/chain',
+    'node bin/install-audit.js test/fixtures/app --emit pnpm',
+]
+COLS, ROWS = 122, 60
+POINTSIZE = 10.5
 TYPE_DELAY = 0.06
 HOLD_SECONDS = 4.0
 
@@ -64,8 +70,9 @@ def clean(text):
 def record():
     """Run the command in a pty. Returns (events, index of the last useful one)."""
     # Warm the page cache first: the recording should show the tool, not the
-    # first cold read of a 37 MB node_modules.
-    subprocess.run(['node', 'bin/install-audit.js', 'demo'], cwd=ROOT, capture_output=True)
+    # first cold read of a large node_modules.
+    for command in COMMANDS:
+        subprocess.run(command.split(), cwd=ROOT, capture_output=True)
 
     rc_path = os.path.join(tempfile.mkdtemp(), 'rc')
     with open(rc_path, 'w') as handle:
@@ -97,19 +104,23 @@ def record():
     time.sleep(0.4)
     pump(0.2)
 
-    for char in COMMAND:
-        os.write(fd, char.encode())
-        pump(0.03)
-        time.sleep(TYPE_DELAY)
-    os.write(fd, b'\r')
+    deadline = time.time() + 90
+    for index, command in enumerate(COMMANDS):
+        for char in command:
+            os.write(fd, char.encode())
+            pump(0.03)
+            time.sleep(TYPE_DELAY)
+        os.write(fd, b'\r')
 
-    # Wait for the shell prompt to come back, which is the real signal that the
-    # command finished. A cold machine gets a slower recording, not a cut one.
-    deadline = time.time() + 30
-    prompts = ''.join(text for _, text in events).count(PROMPT)
-    while prompts < 2 and time.time() < deadline:
-        if pump(0.2):
-            prompts = ''.join(text for _, text in events).count(PROMPT)
+        # Wait for the shell prompt to come back, which is the real signal that
+        # the command finished. A cold machine gets a slower recording, not a
+        # cut one.
+        prompts = ''.join(text for _, text in events).count(PROMPT)
+        while prompts < index + 2 and time.time() < deadline:
+            if pump(0.2):
+                prompts = ''.join(text for _, text in events).count(PROMPT)
+        time.sleep(0.3)
+        pump(0.2)
 
     last_useful = len(events)
     os.write(fd, b'exit\r')
@@ -187,7 +198,9 @@ def char_width(font, pointsize):
 def render(screens, workdir, font):
     advance = char_width(font, POINTSIZE)
     line_height = round(POINTSIZE * 1.5)
-    width = int(advance * COLS) + 36
+    # Leave slack on the right: a full-width row ends exactly at the last
+    # column, and annotate's metrics are a hair wider than the label: measure.
+    width = int(advance * COLS) + 52
     height = line_height * ROWS + 30
     paths = []
 
@@ -209,6 +222,43 @@ def render(screens, workdir, font):
         subprocess.run(args + [path], check=True, capture_output=True)
         paths.append(path)
     return paths
+
+
+# ImageMagick's default pixel cache cannot hold a hundred full-screen frames at
+# once, so identical neighbours are merged and the GIF is assembled in chunks.
+LIMITS = ['-limit', 'memory', '256MiB', '-limit', 'map', '512MiB', '-limit', 'disk', '4GiB']
+
+
+def merge_identical(screens, delays):
+    out_screens, out_delays = [], []
+    for screen, delay in zip(screens, delays):
+        if out_screens and screen == out_screens[-1]:
+            out_delays[-1] = min(500, out_delays[-1] + delay)
+            continue
+        out_screens.append(screen)
+        out_delays.append(delay)
+    return out_screens, out_delays
+
+
+def assemble(paths, delays, gif, chunk=20):
+    workdir = tempfile.mkdtemp()
+    parts = []
+    for start in range(0, len(paths), chunk):
+        part = os.path.join(workdir, f'part-{start // chunk:03d}.gif')
+        args = ['magick', *LIMITS, '-loop', '0']
+        for path, delay in zip(paths[start:start + chunk], delays[start:start + chunk]):
+            args += ['-delay', str(delay), path]
+        args += ['-layers', 'optimize', part]
+        subprocess.run(args, check=True, capture_output=True)
+        parts.append(part)
+
+    current = parts[0]
+    for part in parts[1:]:
+        merged = os.path.join(workdir, f'merged-{len(parts)}-{os.path.basename(part)}')
+        subprocess.run(['magick', *LIMITS, '-loop', '0', current, part, merged], check=True, capture_output=True)
+        current = merged
+    shutil.copy(current, gif)
+    shutil.rmtree(workdir, ignore_errors=True)
 
 
 def main():
@@ -238,15 +288,13 @@ def main():
         screens.append(screens[-1])
         delays.append(round(HOLD_SECONDS * 100))
 
+    screens, delays = merge_identical(screens, delays)
+
     workdir = tempfile.mkdtemp()
     paths = render(screens, workdir, 'DejaVu-Sans-Mono')
 
     gif = os.path.join(docs, 'demo.gif')
-    args = ['magick', '-loop', '0']
-    for path, delay in zip(paths, delays):
-        args += ['-delay', str(delay), path]
-    args += ['-layers', 'optimize', gif]
-    subprocess.run(args, check=True, capture_output=True)
+    assemble(paths, delays, gif)
     shutil.rmtree(workdir, ignore_errors=True)
 
     print(f'{len(paths)} frames, {os.path.getsize(gif) / 1024:.0f} KB -> {gif}')

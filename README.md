@@ -15,7 +15,7 @@ No account, no service, no telemetry.
 $ npx github:Saferico/install-audit
 ```
 
-![install-audit on a real project](https://raw.githubusercontent.com/Saferico/install-audit/main/docs/demo.gif)
+![install-audit finding a credential harvest two requires behind a one-line postinstall, then printing the allowlist it writes](https://raw.githubusercontent.com/Saferico/install-audit/main/docs/demo.gif)
 
 ## The loop nobody else closes
 
@@ -150,8 +150,8 @@ install-audit: 1 policy problem(s) at or above low: esbuild (allowed-but-safe)
 exit 1
 ```
 
-The full transcript, including the same check catching a new install-time script
-in a dependency update, is in [`docs/demo-output.txt`](docs/demo-output.txt).
+The recorded session behind the GIF, command for command, is in
+[`docs/demo-output.txt`](docs/demo-output.txt).
 
 ## Install
 

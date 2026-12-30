@@ -9,8 +9,12 @@ function looksBinary(file) {
   const name = path.basename(file);
   if (/\.(node|so|dylib|dll|exe|wasm)$/i.test(name)) return true;
   const stat = statSafe(file);
-  if (!stat || !stat.isFile()) return false;
-  return (stat.mode & 0o111) !== 0 && stat.size >= 50 * 1024;
+  if (!stat || !stat.isFile() || stat.size < 50 * 1024) return false;
+  if ((stat.mode & 0o111) !== 0) return true;
+  // A git checkout, a zip or an npm tarball can drop the executable bit, so
+  // the bit is a hint and not the test: a large file shipped in bin,
+  // prebuilds or vendor is the binary either way.
+  return /(^|\/)(bin|prebuilds|vendor)(\/|$)/.test(file.split(path.sep).join('/'));
 }
 
 function findBinaries(dir, limit = 5) {

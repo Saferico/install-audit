@@ -1,0 +1,14 @@
+{
+  "name": "integrity-app",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "plain-http": "1.0.0",
+    "foreign-host": "1.0.0",
+    "no-hash": "1.0.0",
+    "quiet-pkg": "1.0.0",
+    "version-drift": "1.0.0",
+    "renamed-pkg": "1.0.0",
+    "unlocked-pkg": "1.0.0"
+  }
+}

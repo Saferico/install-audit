@@ -30,6 +30,7 @@ function flattenV1(deps, parentPath, entries) {
       optional: !!dep.optional,
       link: !!dep.link,
       resolved: dep.resolved || null,
+      integrity: dep.integrity || null,
       hasInstallScript: false,
     });
     if (dep.dependencies) flattenV1(dep.dependencies, lockPath, entries);
@@ -53,6 +54,7 @@ function parseLockfile(dir) {
           optional: !!entry.optional,
           link: !!entry.link,
           resolved: entry.resolved || null,
+          integrity: entry.integrity || null,
           hasInstallScript: !!entry.hasInstallScript,
         });
       }

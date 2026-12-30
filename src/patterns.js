@@ -109,7 +109,7 @@ const RULES = [
     tag: 'network',
     severity: 'high',
     label: 'opens network connections',
-    re: /\brequire\(\s*['"](?:https?|net|dns|tls|dgram)['"]\s*\)|\bfrom\s+['"](?:https?|net|tls)['"]|\bfetch\(\s*['"`]https?:/g,
+    re: /\brequire\(\s*['"](?:node:)?(?:https?|net|dns|tls|dgram)['"]\s*\)|\bfrom\s+['"](?:node:)?(?:https?|net|tls|dns)['"]|\bfetch\(\s*['"`]https?:/g,
   },
   {
     id: 'fs-write',
@@ -297,4 +297,4 @@ function summarize(findings) {
   return { tags: [...tags], risk };
 }
 
-module.exports = { SEVERITY_ORDER, rank, maxSeverity, scanText, summarize, isBenignBody };
+module.exports = { RULES, SEVERITY_ORDER, rank, maxSeverity, scanText, summarize, isBenignBody };

@@ -1,7 +1,7 @@
 {
   "name": "install-audit",
-  "version": "0.1.0",
-  "description": "See every script that runs during npm install, and know which ones break if you set ignore-scripts=true. Offline, reads node_modules and the lockfile.",
+  "version": "0.2.0",
+  "description": "Turn npm install scripts off for real: see every script that runs during install, know which packages break without one, and print the allowlist pnpm, Yarn and npm actually read. Offline, no account, no telemetry.",
   "homepage": "https://github.com/Saferico/install-audit#readme",
   "bugs": {
     "url": "https://github.com/Saferico/install-audit/issues"
@@ -41,6 +41,13 @@
     "security",
     "audit",
     "cli",
-    "nodejs"
+    "nodejs",
+    "allowBuilds",
+    "pnpm",
+    "yarn",
+    "sarif",
+    "baseline",
+    "supply-chain-attack",
+    "offline"
   ]
 }

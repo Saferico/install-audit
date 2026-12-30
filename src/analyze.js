@@ -3,6 +3,8 @@
 const path = require('path');
 const { isFile, readText, relPosix, isInside, stripComments, oneLine } = require('./util');
 const { scanText, summarize, isBenignBody, rank, maxSeverity } = require('./patterns');
+const { followRequires } = require('./reach');
+const { touchesOf, mergeTouches } = require('./touches');
 
 const LIFECYCLE = ['preinstall', 'install', 'postinstall', 'prepare'];
 
@@ -40,35 +42,79 @@ function extractFileRefs(body) {
 function scanReferencedFiles(body, pkgDir, pkgRel) {
   const findings = [];
   const files = [];
+  const abs = [];
   const texts = [];
   for (const ref of extractFileRefs(body)) {
-    const abs = path.resolve(pkgDir, ref);
-    if (!isInside(pkgDir, abs) && abs !== pkgDir) continue;
-    if (!isFile(abs)) continue;
-    const raw = readText(abs);
+    const target = path.resolve(pkgDir, ref);
+    if (!isInside(pkgDir, target) && target !== pkgDir) continue;
+    if (!isFile(target)) continue;
+    const raw = readText(target);
     if (raw == null) continue;
-    const shown = `${pkgRel}/${relPosix(pkgDir, abs)}`.replace(/^\.\//, '');
+    const shown = `${pkgRel}/${relPosix(pkgDir, target)}`.replace(/^\.\//, '');
     files.push(shown);
-    const text = stripComments(raw, abs);
+    abs.push(target);
+    const text = stripComments(raw, target);
     texts.push(text);
     for (const finding of scanText(text, { source: 'file', file: shown })) {
       findings.push(finding);
     }
   }
-  return { findings, files, text: texts.join('\n') };
+  return { findings, files, abs, text: texts.join('\n') };
+}
+
+// The file a script names is rarely the file that does the work. Follow its
+// local requires, bounded, and scan what comes back.
+function scanRequireChain(absFiles, pkgDir, pkgRel, already) {
+  const findings = [];
+  const chain = [];
+  const texts = [];
+  for (const reached of followRequires(absFiles, pkgDir, pkgRel)) {
+    if (already.includes(reached.shown)) continue;
+    const raw = readText(reached.file);
+    if (raw == null) continue;
+    chain.push(reached.shown);
+    const text = stripComments(raw, reached.file);
+    texts.push(text);
+    for (const finding of scanText(text, { source: 'file', file: reached.shown })) {
+      findings.push(finding);
+    }
+  }
+  return { findings, chain, text: texts.join('\n') };
 }
 
 function analyzeBody(body, pkgDir, pkgRel) {
   if (isBenignBody(body)) {
-    return { findings: [], tags: [], risk: 'none', files: [], benign: true, text: body, searchText: body.toLowerCase() };
+    return {
+      findings: [],
+      tags: [],
+      risk: 'none',
+      files: [],
+      chain: [],
+      benign: true,
+      text: body,
+      searchText: body.toLowerCase(),
+      touches: touchesOf(body),
+    };
   }
   const cleaned = stripComments(body, 'script.sh');
   const own = scanText(cleaned, { source: 'script' });
   const referenced = scanReferencedFiles(body, pkgDir, pkgRel);
-  const findings = own.concat(referenced.findings);
+  const deeper = scanRequireChain(referenced.abs, pkgDir, pkgRel, referenced.files);
+  const findings = own.concat(referenced.findings, deeper.findings);
   const { tags, risk } = summarize(findings);
-  const searchText = `${cleaned}\n${referenced.text}`.toLowerCase().slice(0, 20000);
-  return { findings, tags, risk, files: referenced.files, benign: false, text: cleaned, searchText };
+  const allText = `${cleaned}\n${referenced.text}\n${deeper.text}`;
+  const searchText = allText.toLowerCase().slice(0, 40000);
+  return {
+    findings,
+    tags,
+    risk,
+    files: referenced.files,
+    chain: deeper.chain,
+    benign: false,
+    text: cleaned,
+    searchText,
+    touches: touchesOf(allText),
+  };
 }
 
 const CAPABILITY_WORDS = {
@@ -151,6 +197,8 @@ function analyzePackage(pkgRec) {
       capabilities: capabilitiesOf(analysis.tags),
       risk: analysis.risk,
       files: analysis.files,
+      chain: analysis.chain,
+      touches: analysis.touches,
       description: describe(analysis),
       benign: analysis.benign,
       searchText: analysis.searchText,
@@ -186,6 +234,8 @@ function analyzePackage(pkgRec) {
       capabilities: ['native build'],
       risk: 'medium',
       files: [binding],
+      chain: [],
+      touches: { hosts: [], env: [], paths: [] },
       description: 'Compiles a native addon with node-gyp. The package ships no install script; npm adds this one itself.',
       benign: false,
     });
@@ -202,6 +252,7 @@ function analyzePackage(pkgRec) {
     runsAtInstallCount: runsAtInstall.length,
     hasInstallTimeCode: runsAtInstall.length > 0,
     capabilities: capabilitiesOf(tags),
+    touches: mergeTouches(scripts.map((s) => s.touches)),
     isRisky: rank(risk) >= rank('high'),
   };
 }

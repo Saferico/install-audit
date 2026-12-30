@@ -4,6 +4,10 @@ const { scanProject } = require('./scan');
 const { analyzePackage } = require('./analyze');
 const { inspectPackage, verdictFor } = require('./impact');
 const { rank } = require('./patterns');
+const { checkIntegrity, groupIssues } = require('./integrity');
+const { buildAllowlist } = require('./allowlist');
+const { readPolicy, checkPolicy } = require('./policy');
+const { diffAgainst } = require('./baseline');
 const pkg = require('../package.json');
 
 const SCHEMA_VERSION = 1;
@@ -90,6 +94,8 @@ function audit(dir, opts = {}) {
         capabilities: script.capabilities,
         does: script.description,
         files: script.files,
+        chain: script.chain,
+        touches: script.touches,
         evidence: evidenceOf(script),
       }));
       return {
@@ -101,6 +107,7 @@ function audit(dir, opts = {}) {
         locations: group.locations,
         risk: group.analysis.risk,
         capabilities: group.analysis.capabilities,
+        touches: group.analysis.touches,
         runsAtInstall: group.analysis.hasInstallTimeCode,
         ignoreScripts: group.verdict,
         scripts,
@@ -111,6 +118,8 @@ function audit(dir, opts = {}) {
       if (byRank !== 0) return byRank;
       return a.name.localeCompare(b.name);
     });
+
+  const integrity = checkIntegrity(project, project.packages);
 
   const count = (predicate) => packages.filter(predicate).length;
   const counts = {
@@ -124,9 +133,11 @@ function audit(dir, opts = {}) {
     risky: count((p) => rank(p.risk) >= rank('high')),
     critical: count((p) => p.risk === 'critical'),
     notInstalled: project.notInstalled.length,
+    integrity: integrity.issues.length,
+    integrityCritical: integrity.counts.critical || 0,
   };
 
-  return {
+  const result = {
     schemaVersion: SCHEMA_VERSION,
     tool: { name: pkg.name, version: pkg.version },
     project: {
@@ -138,8 +149,21 @@ function audit(dir, opts = {}) {
     },
     counts,
     packages,
+    integrity: {
+      issues: integrity.issues,
+      groups: groupIssues(integrity.issues),
+      counts: integrity.counts,
+    },
+    allowlist: buildAllowlist({ packages }),
     notInstalled: project.notInstalled,
   };
+
+  result.policy = checkPolicy(readPolicy(project.root), result);
+  counts.policy = result.policy.counts.total;
+
+  if (opts.baseline) result.diff = diffAgainst(opts.baseline, result);
+
+  return result;
 }
 
-module.exports = { audit };
+module.exports = { audit, SCHEMA_VERSION };

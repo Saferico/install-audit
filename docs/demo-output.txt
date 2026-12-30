@@ -1,13 +1,17 @@
 $ node bin/install-audit.js demo
-install-audit 0.1.0
-project    /workspace/install-audit/demo
-lockfile   none, so this is a node_modules scan only
-scanned    73 packages, 19 with lifecycle scripts, 1 that runs at install
+install-audit 0.2.0
+project    demo
+lockfile   package-lock.json (v3)
+scanned    77 packages, 19 with lifecycle scripts, 1 that runs at install
 
 if you set ignore-scripts=true
   nothing breaks.
   1 is safe to block
   18 more have only a prepare script, which does not run from the registry
+
+POLICY  npm, scripts on  (no config file)
+  - no .npmrc, pnpm-workspace.yaml or .yarnrc.yml found, so every install-time script runs
+  to turn them off: install-audit --emit pnpm (or yarn, or npm)
 
 ! 1 package with scripts worth reading even if you keep scripts on: esbuild@0.28.2
 
@@ -18,6 +22,7 @@ SAFE TO BLOCK (1)
     postinstall
     node install.js
     Fetches something over the network and writes it to disk. Spawns other programs.
+    touches 1 host: registry.npmjs.org; 1 env var: ESBUILD_BINARY_PATH; 2 paths: /usr/bin/env, /usr/bin/esbuild
     safe to block: the binary it produces is already in the tree (@esbuild/linux-x64/bin/esbuild), so the script only rebuilds or verifies it
       node_modules/esbuild/install.js:188  npm install
       node_modules/esbuild/install.js:245  https://registry.npmjs.org/${pkg}/-/${pkg.replace(
@@ -48,4 +53,52 @@ DOES NOT RUN (18)
   turndown@7.2.5  prepare  npm run build
   whatwg-encoding@3.1.1  prepare  node scripts/update.js
 
+HOSTS AT INSTALL (1)
+  every host an install-time script can reach, from string literals
+
+  registry.npmjs.org
+
+to keep scripts off and the build working: install-audit --emit pnpm (or yarn, or npm)
 static analysis: nothing here was executed, and no network calls were made. A "may break" verdict means the script could not be resolved either way.
+
+# turn scripts off, and keep whatever actually needs its build step
+$ node bin/install-audit.js demo --emit pnpm > pnpm-workspace.yaml
+
+$ node bin/install-audit.js .
+install-audit 0.2.0
+project    .
+lockfile   package-lock.json (v3)
+scanned    77 packages, 19 with lifecycle scripts, 1 that runs at install
+
+if you set ignore-scripts=true
+  nothing breaks.
+  1 is safe to block
+  18 more have only a prepare script, which does not run from the registry
+
+POLICY  pnpm, scripts off  (pnpm-workspace.yaml)
+  the allowlist matches what needs a build step
+
+# a later commit allows esbuild "just in case"
+$ sed -i "s/esbuild: false/esbuild: true/" pnpm-workspace.yaml
+$ node bin/install-audit.js . --fail-on-policy low; echo "exit $?"
+POLICY  pnpm, scripts off  (pnpm-workspace.yaml)
+  - esbuild@0.28.2 is allowed to run a script it does not need
+
+exit 1
+install-audit: 1 policy problem(s) at or above low: esbuild (allowed-but-safe)
+
+# a dependency update adds one package that runs code at install
+$ node bin/install-audit.js test/fixtures/app --save-baseline .baseline.json
+install-audit: baseline written to /workspace/install-audit/.baseline.json
+$ node bin/install-audit.js ../after-update --baseline .baseline.json --fail-on-new high; echo "exit $?"
+SINCE THE BASELINE
+  1 new, 0 changed, 0 gone, 0 new lockfile issue(s)
+
+  ! new      color-tools@2.1.0  [network]
+      postinstall  node scripts/fetch-palette.js
+      may break
+
+if you set ignore-scripts=true
+  4 of 11 packages break
+exit 1
+install-audit: 1 new item(s) at or above high since the baseline: color-tools@2.1.0 (high)

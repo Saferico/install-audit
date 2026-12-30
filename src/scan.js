@@ -85,6 +85,7 @@ function scanProject(dir) {
       source: sourceOf(lockEntry),
       dependency: lockEntry ? dependencyKind(lockEntry) : 'unknown',
       hasInstallScriptFlag: !!(lockEntry && lockEntry.hasInstallScript),
+      lockEntry,
       pkg: item.pkg,
       fromLockfileOnly: false,
     };
@@ -101,6 +102,7 @@ function scanProject(dir) {
       source: 'root',
       dependency: 'root',
       hasInstallScriptFlag: false,
+      lockEntry: null,
       pkg: rootPkg,
       fromLockfileOnly: false,
     });
@@ -128,6 +130,7 @@ function scanProject(dir) {
   return {
     root,
     lock: lock ? { file: lock.file, version: lock.version, root: lock.root } : null,
+    lockEntries: lock ? lock.entries : null,
     rootPackage: rootPkg,
     packages,
     notInstalled,

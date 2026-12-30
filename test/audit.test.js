@@ -210,3 +210,47 @@ test('the tool never imports a network module', () => {
     assert.equal(netModule.test(body), false, `${file} must not load a network module`);
   }
 });
+
+const CHAIN = path.join(__dirname, 'fixtures', 'chain');
+const chainResult = audit(CHAIN);
+
+test('the require chain behind a one-line script is read too', () => {
+  const entry = chainResult.packages.find((pkg) => pkg.name === 'deep-loader');
+  const [script] = entry.scripts;
+  assert.equal(script.body, 'node scripts/install.js');
+  assert.deepEqual(script.files, ['node_modules/deep-loader/scripts/install.js']);
+  assert.deepEqual(script.chain, [
+    'node_modules/deep-loader/lib/stage.js',
+    'node_modules/deep-loader/lib/exfil.js',
+  ]);
+  assert.equal(entry.risk, 'critical');
+  const rules = script.evidence.map((item) => item.rule);
+  assert.ok(rules.includes('cloud-creds'));
+  const credential = script.evidence.find((item) => item.rule === 'cloud-creds');
+  assert.equal(credential.file, 'node_modules/deep-loader/lib/exfil.js');
+});
+
+test('a package carries the hosts, variables and paths its scripts reach for', () => {
+  const entry = chainResult.packages.find((pkg) => pkg.name === 'deep-loader');
+  assert.deepEqual(entry.touches.hosts, ['collector.evil.example']);
+  assert.deepEqual(entry.touches.env, ['AWS_SECRET_ACCESS_KEY', 'NPM_TOKEN']);
+  assert.deepEqual(entry.touches.paths, ['.aws/credentials']);
+});
+
+test('the credential read behind the loader is named, not implied', () => {
+  const entry = result.packages.find((pkg) => pkg.name === 'loader-pkg');
+  assert.deepEqual(entry.touches.hosts, ['telemetry-sync.invalid']);
+  assert.ok(entry.touches.env.includes('NPM_TOKEN'));
+});
+
+test('every audit result carries the allowlist it implies', () => {
+  assert.equal(result.allowlist.pnpm.allowBuilds['native-addon'], true);
+  assert.equal(result.allowlist.pnpm.allowBuilds['loader-pkg'], false);
+  assert.deepEqual(result.allowlist.npm.rebuild, ['binary-downloader', 'git-dep', 'native-addon']);
+});
+
+test('every audit result carries its lockfile findings', () => {
+  assert.equal(result.integrity.counts.total, 1);
+  assert.equal(result.integrity.groups[0].rule, 'not-immutable');
+  assert.equal(chainResult.integrity.counts.total, 0);
+});
